@@ -212,22 +212,52 @@
     id="scanResult"
     aria-labelledby="scanResultTitle"
     aria-describedby="scanResultDescription"
-    class="m-auto max-h-[90vh] w-11/12 max-w-md rounded-3xl border border-green-100 bg-white p-6 shadow-xl backdrop:bg-black/50 sm:p-8"
+    class="m-auto max-h-[90vh] w-11/12 max-w-3xl overflow-y-auto rounded-3xl border border-green-100 bg-white p-0 shadow-2xl backdrop:bg-black/60"
 >
-    <h2 id="scanResultTitle" class="text-xl font-bold text-gray-900">Hasil Scan</h2>
-    <p id="scanResultDescription" class="mt-1 text-sm text-gray-600">
-        Hasil tersimpan. Berikut tingkat keyakinan YOLO untuk setiap kategori.
-    </p>
-    <dl class="mt-5 space-y-2">
-        @foreach (['Organik', 'Anorganik', 'Residu', 'B3'] as $category)
-            <div class="flex items-center justify-between gap-3 rounded-xl bg-green-50 px-4 py-3 text-sm">
-                <dt class="font-semibold text-green-900">{{ $category }}</dt>
-                <dd data-category="{{ $category }}" class="text-right tabular-nums text-green-800"></dd>
+    <header class="flex items-center gap-4 bg-gradient-to-r from-green-800 to-emerald-600 px-5 py-5 text-white sm:px-7">
+        <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20 text-xl">✓</span>
+        <div>
+            <h2 id="scanResultTitle" class="text-2xl font-bold">Hasil Scan</h2>
+            <p id="scanResultDescription" class="mt-1 text-sm text-green-50">Hasil pemindaian berhasil disimpan.</p>
+        </div>
+    </header>
+
+    <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+        <figure class="min-w-0">
+            <figcaption class="mb-2 text-sm font-semibold text-gray-900">Foto hasil scan</figcaption>
+            <div class="overflow-hidden rounded-2xl border border-green-100 bg-gray-900">
+                <img id="scanResultPhoto" alt="Foto sampah yang dianalisis YOLO" class="h-44 w-full object-contain sm:h-64">
             </div>
-        @endforeach
-    </dl>
-    <form method="dialog" class="mt-6">
-        <button autofocus class="w-full rounded-xl bg-green-700 px-4 py-3 text-sm font-semibold text-white hover:bg-green-800">
+        </figure>
+
+        <section>
+            <h3 class="mb-2 text-sm font-semibold text-gray-900">Tingkat keyakinan YOLO</h3>
+            <ul class="space-y-2">
+                @foreach ([
+                    'Organik' => ['🌿', 'bg-emerald-50 text-emerald-900', 'bg-emerald-600'],
+                    'Anorganik' => ['♻️', 'bg-sky-50 text-sky-900', 'bg-sky-600'],
+                    'Residu' => ['🗑️', 'bg-amber-50 text-amber-900', 'bg-amber-600'],
+                    'B3' => ['⚠️', 'bg-rose-50 text-rose-900', 'bg-rose-600'],
+                ] as $category => [$icon, $cardClass, $barClass])
+                    <li data-category="{{ $category }}" class="rounded-xl px-3 py-2 {{ $cardClass }}">
+                        <div class="flex items-center justify-between gap-3 text-sm">
+                            <span class="flex items-center gap-2 font-semibold">
+                                <span aria-hidden="true">{{ $icon }}</span>
+                                {{ $category }}
+                            </span>
+                            <span data-score class="text-right tabular-nums"></span>
+                        </div>
+                        <div aria-hidden="true" class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/10">
+                            <div data-score-bar class="h-full rounded-full {{ $barClass }}"></div>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    </div>
+
+    <form method="dialog" class="flex justify-end border-t border-green-100 px-5 py-4 sm:px-7">
+        <button autofocus class="w-full rounded-xl bg-green-700 px-6 py-3 text-sm font-semibold text-white hover:bg-green-800 sm:w-auto">
             Tutup Hasil
         </button>
     </form>
@@ -237,6 +267,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const scanPanel = document.getElementById('scanPanel');
     const scanResult = document.getElementById('scanResult');
+    const scanResultPhoto = document.getElementById('scanResultPhoto');
     const categoryResults = scanResult.querySelectorAll('[data-category]');
     const formatPercentage = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
     const video = document.getElementById('video');
@@ -518,11 +549,13 @@ async function startCamera() {
             for (const result of categoryResults) {
                 const category = data.categories.find(item => item.name === result.dataset.category);
                 const confidence = category?.confidence ?? 0;
-                result.textContent = confidence > 0
+                result.querySelector('[data-score]').textContent = confidence > 0
                     ? `${formatPercentage.format(confidence)}%`
                     : 'Tidak terdeteksi';
+                result.querySelector('[data-score-bar]').style.width = `${confidence}%`;
             }
 
+            scanResultPhoto.src = URL.createObjectURL(file);
             stopCamera('Scan selesai. Tekan “Nyalakan kamera” untuk scan berikutnya.');
             scanResult.showModal();
         } catch (error) {
@@ -546,6 +579,11 @@ async function startCamera() {
     });
 
     btnRetryCamera.addEventListener('click', startCamera);
+
+    scanResult.addEventListener('close', function () {
+        URL.revokeObjectURL(scanResultPhoto.src);
+        scanResultPhoto.removeAttribute('src');
+    });
 
     window.addEventListener('beforeunload', function () {
 
