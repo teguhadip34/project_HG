@@ -17,7 +17,7 @@
             </h1>
 
             <p class="mt-2 max-w-2xl text-sm text-green-50 sm:text-base">
-                Unggah atau ambil foto sampah untuk mengetahui jenis dan kategorinya secara otomatis.
+                Arahkan kamera ke sampah untuk mengetahui kategorinya secara otomatis.
             </p>
         </div>
     </div>
@@ -27,11 +27,9 @@
 <div class="grid gap-6 lg:grid-cols-3">
 
     {{-- AREA SCAN --}}
-    <form
-        id="scanForm"
-        action="{{ route('scan.store') }}"
-        method="POST"
-        enctype="multipart/form-data"
+    <section
+        id="scanPanel"
+        data-store-url="{{ route('scan.store') }}"
         class="relative overflow-hidden rounded-3xl border border-green-100 bg-white p-5 shadow-sm sm:p-7 lg:col-span-2"
     >
         @csrf
@@ -55,7 +53,7 @@
             </div>
 
             <h2 class="text-xl font-bold text-gray-900 sm:text-2xl">
-                Upload Gambar Sampah
+                Scan Sampah dengan Kamera
             </h2>
 
             <p class="mt-1 text-sm text-gray-500">
@@ -63,46 +61,7 @@
             </p>
         </div>
 
-        {{-- Input gambar --}}
-        <input
-            type="file"
-            name="image"
-            id="image"
-            accept="image/png,image/jpeg"
-            class="hidden"
-            required
-        >
-
-        {{-- Hasil deteksi --}}
-        <input type="hidden" name="label" id="label">
-        <input type="hidden" name="confidence" id="confidence">
-
-        {{-- MENU UPLOAD --}}
-        <div id="menu" class="relative grid gap-4">
-
-            <button
-                type="button"
-                id="btnPick"
-                class="group rounded-2xl border-2 border-dashed border-green-200 bg-green-50/50 p-4 text-center transition hover:border-green-500 hover:bg-green-50"
-            >
-                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm transition group-hover:scale-105">
-                    🖼️
-                </div>
-
-                <span class="block font-bold text-gray-800">
-                    Pilih Gambar
-                </span>
-
-                <span class="mt-1 block text-xs text-gray-500">
-                    JPG, JPEG, atau PNG
-                </span>
-            </button>
-
-        </div>
-
-        {{-- CAMERA --}}
-        <div id="cameraBox" class="relative hidden">
-
+        <div class="relative">
             <div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-green-100 bg-green-50 p-3">
                 <p id="cameraStatus" class="text-sm font-medium text-green-800" aria-live="polite">
                     Menyiapkan kamera otomatis...
@@ -127,88 +86,10 @@
 
         <canvas id="canvas" class="hidden"></canvas>
 
-        {{-- PREVIEW --}}
-        <div id="previewBox" class="relative mt-6 hidden">
-
-            <div class="overflow-hidden rounded-2xl border border-gray-100 bg-gray-50 p-3 shadow-inner">
-                <div id="imageWrapper" class="relative mx-auto overflow-hidden rounded-xl">
-
-                    <img
-                        id="preview"
-                        class="mx-auto max-h-72 w-full object-contain sm:max-h-96"
-                        alt="Preview gambar sampah"
-                    >
-
-                    {{-- Bounding box YOLO --}}
-                    <canvas
-                        id="boxOverlay"
-                        class="pointer-events-none absolute inset-0 h-full w-full"
-                    ></canvas>
-
-                    {{-- Animasi scan --}}
-                    <div
-                        id="scanLine"
-                        class="pointer-events-none absolute left-0 right-0 top-0 hidden h-1 bg-green-400 shadow-[0_0_15px_rgba(74,222,128,0.9)]"
-                    ></div>
-                </div>
-            </div>
-
-            {{-- STATUS AI --}}
-            <div
-                id="aiStatusBox"
-                class="mt-4 rounded-2xl border border-green-100 bg-green-50 p-4"
-            >
-                <div class="flex items-center gap-3">
-
-                    <div
-                        id="aiIcon"
-                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100"
-                    >
-                        🤖
-                    </div>
-
-                    <div class="min-w-0 flex-1">
-                        <p class="text-xs font-medium uppercase tracking-wide text-green-600">
-                            Status AI
-                        </p>
-
-                        <p
-                            id="aiStatus"
-                            class="mt-0.5 text-sm font-semibold text-green-900"
-                        >
-                            Menunggu analisis...
-                        </p>
-                    </div>
-
-                    <div id="loadingDots" class="hidden">
-                        <div class="flex gap-1">
-                            <span class="h-2 w-2 animate-bounce rounded-full bg-green-500"></span>
-                            <span class="h-2 w-2 animate-bounce rounded-full bg-green-500 [animation-delay:150ms]"></span>
-                            <span class="h-2 w-2 animate-bounce rounded-full bg-green-500 [animation-delay:300ms]"></span>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        {{-- TOMBOL SUBMIT --}}
-        <button
-            type="submit"
-            id="submitBtn"
-            disabled
-            class="relative mt-6 hidden w-full overflow-hidden rounded-2xl bg-gradient-to-r from-green-700 to-emerald-600 py-4 font-bold text-white shadow-lg shadow-green-100 transition hover:-translate-y-0.5 hover:from-green-800 hover:to-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
-        >
-            <span class="relative flex items-center justify-center gap-2">
-                🔍
-                <span>Lihat Hasil Scan</span>
-            </span>
-        </button>
-
         <p class="relative mt-3 text-center text-xs text-gray-400">
             AI akan menganalisis gambar secara otomatis sebelum hasil disimpan.
         </p>
-    </form>
+    </section>
 
     {{-- SIDEBAR TIPS --}}
     <aside class="h-fit space-y-4">
@@ -319,7 +200,7 @@
                         3
                     </span>
 
-                    <span>Hasil disimpan dan kamera menunggu sampah berikutnya</span>
+                    <span>Kamera mati otomatis saat hasil scan ditampilkan</span>
                 </div>
 
             </div>
@@ -327,48 +208,44 @@
     </aside>
 </div>
 
-{{-- JAVASCRIPT YOLO --}}
+<dialog
+    id="scanResult"
+    aria-labelledby="scanResultTitle"
+    aria-describedby="scanResultDescription"
+    class="m-auto max-h-[90vh] w-11/12 max-w-md rounded-3xl border border-green-100 bg-white p-6 shadow-xl backdrop:bg-black/50 sm:p-8"
+>
+    <h2 id="scanResultTitle" class="text-xl font-bold text-gray-900">Hasil Scan</h2>
+    <p id="scanResultDescription" class="mt-1 text-sm text-gray-600">
+        Hasil tersimpan. Berikut tingkat keyakinan YOLO untuk setiap kategori.
+    </p>
+    <dl class="mt-5 space-y-2">
+        @foreach (['Organik', 'Anorganik', 'Residu', 'B3'] as $category)
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-green-50 px-4 py-3 text-sm">
+                <dt class="font-semibold text-green-900">{{ $category }}</dt>
+                <dd data-category="{{ $category }}" class="text-right tabular-nums text-green-800"></dd>
+            </div>
+        @endforeach
+    </dl>
+    <form method="dialog" class="mt-6">
+        <button autofocus class="w-full rounded-xl bg-green-700 px-4 py-3 text-sm font-semibold text-white hover:bg-green-800">
+            Tutup Hasil
+        </button>
+    </form>
+</dialog>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ==========================================
-    // ELEMENT HTML
-    // ==========================================
-
-    const input = document.getElementById('image');
-    const menu = document.getElementById('menu');
-
-    const cameraBox = document.getElementById('cameraBox');
+    const scanPanel = document.getElementById('scanPanel');
+    const scanResult = document.getElementById('scanResult');
+    const categoryResults = scanResult.querySelectorAll('[data-category]');
+    const formatPercentage = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
-
-    const preview = document.getElementById('preview');
-    const previewBox = document.getElementById('previewBox');
-    const boxOverlay = document.getElementById('boxOverlay');
-
-    const aiStatus = document.getElementById('aiStatus');
-    const aiIcon = document.getElementById('aiIcon');
-    const loadingDots = document.getElementById('loadingDots');
-    const scanLine = document.getElementById('scanLine');
-    const aiStatusBox = document.getElementById('aiStatusBox');
-
-    const submitBtn = document.getElementById('submitBtn');
-
-    const labelInput = document.getElementById('label');
-    const confidenceInput = document.getElementById('confidence');
-
-    const btnPick = document.getElementById('btnPick');
     const btnRetryCamera = document.getElementById('btnRetryCamera');
     const btnStopCamera = document.getElementById('btnStopCamera');
     const cameraStatus = document.getElementById('cameraStatus');
 
-    const scanForm = document.getElementById('scanForm');
-
-    // Route Laravel untuk deteksi YOLO
-    const DETECT_URL = @json(route('scan.detect'));
-
     let stream = null;
-    let previewObjectUrl = null;
     let motionInterval = null;
     let motionBaseline = null;
     let motionDetected = false;
@@ -376,394 +253,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let isAutoProcessing = false;
     let isCameraPaused = false;
 
-
-    // ==========================================
-    // STATUS AI
-    // ==========================================
-
-    function setStatus(message, icon = '🤖', isError = false) {
-        aiStatus.textContent = message;
-        aiIcon.textContent = icon;
-
-        if (isError) {
-            aiStatusBox.classList.remove(
-                'border-green-100',
-                'bg-green-50'
-            );
-
-            aiStatusBox.classList.add(
-                'border-red-200',
-                'bg-red-50'
-            );
-
-            aiStatus.classList.remove('text-green-900');
-            aiStatus.classList.add('text-red-700');
-        } else {
-            aiStatusBox.classList.remove(
-                'border-red-200',
-                'bg-red-50'
-            );
-
-            aiStatusBox.classList.add(
-                'border-green-100',
-                'bg-green-50'
-            );
-
-            aiStatus.classList.remove('text-red-700');
-            aiStatus.classList.add('text-green-900');
-        }
-    }
-
     function setCameraStatus(message, isError = false) {
         cameraStatus.textContent = message;
         cameraStatus.classList.toggle('text-red-700', isError);
         cameraStatus.classList.toggle('text-green-800', !isError);
     }
-
-    function categoryForLabel(label) {
-        const normalized = String(label || '').trim().toLowerCase();
-        const categories = {
-            organic: 'Organik',
-            'organic waste': 'Organik',
-            'food waste': 'Organik',
-            food: 'Organik',
-            biodegradable: 'Organik',
-            compostable: 'Organik',
-            inorganic: 'Anorganik',
-            'inorganic waste': 'Anorganik',
-            recyclable: 'Anorganik',
-            plastic: 'Anorganik',
-            metal: 'Anorganik',
-            glass: 'Anorganik',
-            paper: 'Anorganik',
-            cardboard: 'Anorganik',
-            residual: 'Residu',
-            residu: 'Residu',
-            residue: 'Residu',
-            'general waste': 'Residu',
-            'non-recyclable': 'Residu',
-            'non recyclable': 'Residu',
-            'hazardous waste': 'B3',
-            hazardous: 'B3',
-            'toxic waste': 'B3',
-            battery: 'B3',
-            chemical: 'B3',
-            b3: 'B3',
-            'e-waste': 'B3',
-            medical: 'B3'
-        };
-
-        return categories[normalized] || null;
-    }
-
-
-    // ==========================================
-    // RESET HASIL DETEKSI
-    // ==========================================
-
-    function resetDetection() {
-        labelInput.value = '';
-        confidenceInput.value = '';
-
-        submitBtn.disabled = true;
-
-        const ctx = boxOverlay.getContext('2d');
-
-        ctx.clearRect(
-            0,
-            0,
-            boxOverlay.width,
-            boxOverlay.height
-        );
-    }
-
-
-    // ==========================================
-    // TAMPILKAN PREVIEW
-    // ==========================================
-
-    function showPreview(file) {
-
-        if (!file) return;
-
-        const allowedTypes = [
-            'image/jpeg',
-            'image/png'
-        ];
-
-        if (!allowedTypes.includes(file.type)) {
-            alert('Format gambar harus JPG, JPEG, atau PNG.');
-            return;
-        }
-
-        // Batas ukuran 5 MB
-        if (file.size > 5 * 1024 * 1024) {
-            alert('Ukuran gambar maksimal 5 MB.');
-            return;
-        }
-
-        resetDetection();
-
-        if (previewObjectUrl) {
-            URL.revokeObjectURL(previewObjectUrl);
-        }
-
-        previewBox.classList.remove('hidden');
-        submitBtn.classList.remove('hidden');
-
-        setStatus('Menyiapkan gambar...', '⏳');
-
-        previewObjectUrl = URL.createObjectURL(file);
-
-        preview.onload = async function () {
-            await classify(file);
-        };
-
-        preview.onerror = function () {
-            setStatus('Gambar gagal dimuat.', '⚠️', true);
-        };
-
-        preview.src = previewObjectUrl;
-    }
-
-
-    // ==========================================
-    // DETEKSI YOLO MELALUI LARAVEL
-    // ==========================================
-
-    async function classify(file) {
-
-        submitBtn.disabled = true;
-
-        labelInput.value = '';
-        confidenceInput.value = '';
-
-        setStatus('YOLO sedang mendeteksi objek...', '🤖');
-
-        loadingDots.classList.remove('hidden');
-        scanLine.classList.remove('hidden');
-
-        try {
-
-            const formData = new FormData();
-
-            // Nama field harus "image" untuk Laravel
-            formData.append('image', file);
-
-            const csrfToken = document.querySelector(
-                'input[name="_token"]'
-            ).value;
-
-            const response = await fetch(DETECT_URL, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                body: formData
-            });
-
-            let data;
-
-            try {
-                data = await response.json();
-            } catch {
-                throw new Error('Server tidak mengirim respons JSON.');
-            }
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || 'Deteksi gagal. Periksa server YOLO.'
-                );
-            }
-
-            const detections = data.detections || [];
-
-            // Gambar bounding box
-            drawBoxes(
-                detections,
-                data.image_width,
-                data.image_height
-            );
-
-            if (detections.length === 0) {
-                resetDetection();
-
-                setStatus(
-                    'Tidak ada objek sampah yang terdeteksi. Coba foto yang lebih jelas.',
-                    '⚠️',
-                    true
-                );
-
-                return null;
-            }
-
-            // Ambil objek dengan confidence tertinggi
-            const best = detections.reduce((previous, current) => {
-                return current.confidence > previous.confidence
-                    ? current
-                    : previous;
-            });
-
-            const confidence = Number(best.confidence);
-            const percentage = (confidence * 100).toFixed(2);
-
-            // Simpan hasil ke hidden input
-            labelInput.value = best.class_name;
-            confidenceInput.value = percentage;
-
-            const category = categoryForLabel(best.class_name);
-            const status = category
-                ? `${confidence >= 0.8 ? 'Terdeteksi' : 'Prediksi'}: ${category} — ${best.class_name} (${percentage}%)`
-                : `Jenis belum dikenali: ${best.class_name} (${percentage}%)`;
-
-            setStatus(status, category && confidence >= 0.8 ? '✅' : '🔎');
-
-            submitBtn.disabled = false;
-
-            return best;
-
-        } catch (error) {
-
-            console.error('YOLO Detection Error:', error);
-
-            resetDetection();
-
-            setStatus(
-                error.message || 'Terjadi kesalahan saat mendeteksi gambar.',
-                '⚠️',
-                true
-            );
-
-            return null;
-
-        } finally {
-
-            loadingDots.classList.add('hidden');
-            scanLine.classList.add('hidden');
-        }
-    }
-
-
-    // ==========================================
-    // GAMBAR BOUNDING BOX YOLO
-    // ==========================================
-
-    function drawBoxes(detections, imageWidth, imageHeight) {
-
-        const ctx = boxOverlay.getContext('2d');
-
-        const width = preview.clientWidth;
-        const height = preview.clientHeight;
-
-        const dpr = window.devicePixelRatio || 1;
-
-        boxOverlay.width = Math.round(width * dpr);
-        boxOverlay.height = Math.round(height * dpr);
-
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        ctx.clearRect(0, 0, width, height);
-
-        if (!imageWidth || !imageHeight) {
-            return;
-        }
-
-        // Menghitung skala gambar
-        const scale = Math.min(
-            width / imageWidth,
-            height / imageHeight
-        );
-
-        // Posisi gambar di dalam area preview
-        const offsetX = (width - imageWidth * scale) / 2;
-        const offsetY = (height - imageHeight * scale) / 2;
-
-        detections.forEach(function (item) {
-
-            if (!item.box || item.box.length !== 4) {
-                return;
-            }
-
-            const [x1, y1, x2, y2] = item.box;
-
-            const x = offsetX + x1 * scale;
-            const y = offsetY + y1 * scale;
-
-            const boxWidth = (x2 - x1) * scale;
-            const boxHeight = (y2 - y1) * scale;
-
-            const confidence = (
-                Number(item.confidence) * 100
-            ).toFixed(1);
-
-            const text = `${item.class_name} ${confidence}%`;
-
-            // Kotak deteksi
-            ctx.strokeStyle = '#22c55e';
-            ctx.lineWidth = 3;
-
-            ctx.strokeRect(
-                x,
-                y,
-                boxWidth,
-                boxHeight
-            );
-
-            // Label deteksi
-            ctx.font = 'bold 13px Arial';
-
-            const textWidth = ctx.measureText(text).width;
-            const textHeight = 22;
-
-            const textY = Math.max(0, y - textHeight);
-
-            ctx.fillStyle = '#16a34a';
-
-            ctx.fillRect(
-                x,
-                textY,
-                textWidth + 12,
-                textHeight
-            );
-
-            ctx.fillStyle = '#ffffff';
-
-            ctx.fillText(
-                text,
-                x + 6,
-                textY + 15
-            );
-        });
-    }
-
-
-    // ==========================================
-    // PILIH GAMBAR
-    // ==========================================
-
-    btnPick.addEventListener('click', function () {
-
-        input.removeAttribute('capture');
-        input.click();
-
-    });
-
-
-    input.addEventListener('change', function () {
-
-        const file = input.files[0];
-
-        if (file) {
-            showPreview(file);
-        }
-
-    });
-
-
-    // ==========================================
-    // KAMERA OTOMATIS + DETEKSI GERAK LOKAL
-    // ==========================================
 
     function stopMotionMonitoring() {
         if (motionInterval) {
@@ -775,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function () {
         motionDetected = false;
     }
 
-    function stopCamera() {
+    function stopCamera(message = 'Kamera mati. Tekan “Nyalakan kamera” untuk melanjutkan.') {
         stopMotionMonitoring();
 
         if (stream) {
@@ -789,13 +283,12 @@ document.addEventListener('DOMContentLoaded', function () {
         video.srcObject = null;
         isCameraPaused = true;
         btnStopCamera.textContent = 'Nyalakan kamera';
-        btnRetryCamera.classList.remove('hidden');
-        setCameraStatus('Kamera mati. Tekan “Nyalakan kamera” untuk melanjutkan.');
+        btnRetryCamera.classList.add('hidden');
+        setCameraStatus(message);
     }
 
 
 async function startCamera() {
-    cameraBox.classList.remove('hidden');
     btnRetryCamera.classList.add('hidden');
     btnStopCamera.textContent = 'Matikan kamera';
     setCameraStatus('Mencari kamera DroidCam...');
@@ -947,7 +440,7 @@ async function startCamera() {
         setCameraStatus('Kamera aktif. Menunggu sampah masuk ke area pemindaian...');
 
         motionInterval = window.setInterval(function () {
-            if (!stream || isAutoProcessing || isCameraPaused) {
+            if (!stream || isAutoProcessing || isCameraPaused || scanResult.open) {
                 return;
             }
 
@@ -990,9 +483,6 @@ async function startCamera() {
 
         isAutoProcessing = true;
         setCameraStatus('Objek stabil 4 detik. Mengambil dan menganalisis foto...');
-        setStatus('Mengirim satu foto ke AI untuk dianalisis...', '🤖');
-        loadingDots.classList.remove('hidden');
-        scanLine.classList.remove('hidden');
         const captureScale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * captureScale);
         canvas.height = Math.round(video.videoHeight * captureScale);
@@ -1011,10 +501,10 @@ async function startCamera() {
             const formData = new FormData();
             formData.append('image', file);
 
-            const response = await fetch(scanForm.action, {
+            const response = await fetch(scanPanel.dataset.storeUrl, {
                 method: 'POST',
                 headers: {
-                    'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                    'X-CSRF-TOKEN': scanPanel.querySelector('input[name="_token"]').value,
                     'Accept': 'application/json'
                 },
                 body: formData
@@ -1025,37 +515,23 @@ async function startCamera() {
                 throw new Error(data.message || 'Foto gagal dianalisis atau disimpan.');
             }
 
-            if (previewObjectUrl) {
-                URL.revokeObjectURL(previewObjectUrl);
+            for (const result of categoryResults) {
+                const category = data.categories.find(item => item.name === result.dataset.category);
+                const confidence = category?.confidence ?? 0;
+                result.textContent = confidence > 0
+                    ? `${formatPercentage.format(confidence)}%`
+                    : 'Tidak terdeteksi';
             }
 
-            previewObjectUrl = URL.createObjectURL(file);
-            previewBox.classList.remove('hidden');
-            submitBtn.classList.add('hidden');
-            preview.onload = function () {
-                drawBoxes(data.detections || [], data.image_width, data.image_height);
-            };
-            preview.src = previewObjectUrl;
-
-            labelInput.value = data.label || '';
-            confidenceInput.value = data.confidence || '';
-            const percentage = Number(data.confidence || 0).toFixed(2);
-            const category = categoryForLabel(data.label);
-            setStatus(
-                `${category || 'Jenis belum dikenali'}: ${data.label} (${percentage}%). Hasil tersimpan.`,
-                '✅'
-            );
-            setCameraStatus('Scan selesai. Kamera tetap aktif dan menunggu sampah berikutnya.');
+            stopCamera('Scan selesai. Tekan “Nyalakan kamera” untuk scan berikutnya.');
+            scanResult.showModal();
         } catch (error) {
             console.error('Automatic scan error:', error);
             const errorMessage = error.message || 'Penyebab tidak diketahui';
-            setStatus(`Scan gagal: ${errorMessage}`, '⚠️', true);
             setCameraStatus(`Scan gagal: ${errorMessage}. Kamera tetap aktif menunggu gerakan berikutnya.`, true);
         } finally {
-            loadingDots.classList.add('hidden');
-            scanLine.classList.add('hidden');
             isAutoProcessing = false;
-            motionBaseline = readMotionSample();
+            motionBaseline = stream ? readMotionSample() : null;
             motionDetected = false;
         }
     }
@@ -1071,38 +547,6 @@ async function startCamera() {
 
     btnRetryCamera.addEventListener('click', startCamera);
 
-
-    // ==========================================
-    // VALIDASI SEBELUM SIMPAN
-    // ==========================================
-
-    scanForm.addEventListener('submit', function (event) {
-
-        if (!input.files.length) {
-            event.preventDefault();
-
-            alert('Pilih atau ambil foto sampah terlebih dahulu.');
-            return;
-        }
-
-        if (!labelInput.value || !confidenceInput.value) {
-            event.preventDefault();
-
-            alert('Tunggu sampai AI selesai mendeteksi gambar.');
-            return;
-        }
-
-        submitBtn.disabled = true;
-
-        submitBtn.querySelector('span span').textContent =
-            'Menyimpan hasil scan...';
-    });
-
-
-    // ==========================================
-    // BERSIHKAN KAMERA DAN PREVIEW
-    // ==========================================
-
     window.addEventListener('beforeunload', function () {
 
         if (stream) {
@@ -1110,13 +554,8 @@ async function startCamera() {
                 track.stop();
             });
         }
-
-        if (previewObjectUrl) {
-            URL.revokeObjectURL(previewObjectUrl);
-        }
     });
 
-    cameraBox.classList.remove('hidden');
     startCamera();
 
 });
