@@ -157,6 +157,7 @@ class ScanController extends Controller
             'confidence' => $confidence,
             'category' => $this->categoryForLabel((string) $label),
             'categories' => $detectionSummary['categories'],
+            'annotated_image' => $scan->annotated_image_data,
             'duplicate' => $duplicate,
             'detections' => $detections,
             'image_width' => $response->json('image_width'),

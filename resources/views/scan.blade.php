@@ -555,7 +555,7 @@ async function startCamera() {
                 result.querySelector('[data-score-bar]').style.width = `${confidence}%`;
             }
 
-            scanResultPhoto.src = URL.createObjectURL(file);
+            scanResultPhoto.src = data.annotated_image || URL.createObjectURL(file);
             stopCamera('Scan selesai. Tekan “Nyalakan kamera” untuk scan berikutnya.');
             scanResult.showModal();
         } catch (error) {
@@ -581,7 +581,9 @@ async function startCamera() {
     btnRetryCamera.addEventListener('click', startCamera);
 
     scanResult.addEventListener('close', function () {
-        URL.revokeObjectURL(scanResultPhoto.src);
+        if (scanResultPhoto.src.startsWith('blob:')) {
+            URL.revokeObjectURL(scanResultPhoto.src);
+        }
         scanResultPhoto.removeAttribute('src');
     });
 
