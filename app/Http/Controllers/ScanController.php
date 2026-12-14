@@ -81,10 +81,31 @@ class ScanController extends Controller
         ])->withInput();
     }
 
+    if ($request->boolean('center_only')) {
+        $width = (int) $response->json('image_width');
+        $height = (int) $response->json('image_height');
+        $detections = array_values(array_filter($detections, static function ($item) use ($width, $height) {
+            if ($width <= 0 || $height <= 0 || count($item['box'] ?? []) !== 4) {
+                return false;
+            }
+            [$left, $top, $right, $bottom] = $item['box'];
+            $x = ($left + $right) / (2 * $width);
+            $y = ($top + $bottom) / (2 * $height);
+
+            return abs($x - 0.5) <= 0.22 && abs($y - 0.5) <= 0.22
+                && ($right - $left) * ($bottom - $top) >= $width * $height * 0.04;
+        }));
+    }
+
     // Ambil hasil deteksi dengan confidence tertinggi
     if (empty($detections)) {
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'YOLO tidak menemukan objek sampah pada gambar.'], 422);
+            return response()->json([
+                'code' => 'no_detection',
+                'message' => $response->json('weak_candidate')
+                    ? 'AI belum yakin. Putar benda sedikit agar sisi lain terlihat.'
+                    : 'Belum terdeteksi. Posisikan benda di tengah kotak dengan cahaya yang cukup.',
+            ], 422);
         }
 
         return back()->withErrors([
@@ -311,11 +332,22 @@ return view('hasil', compact('scan', 'topCategories', 'metrik'));
             return null;
         }
 
-        $src = match ($info[2]) {
-            IMAGETYPE_JPEG => @imagecreatefromjpeg($path),
-            IMAGETYPE_PNG  => @imagecreatefrompng($path),
-            default        => false,
+        // Keep validated camera uploads usable on PHP installations without GD.
+        $decoder = match ($info[2]) {
+            IMAGETYPE_JPEG => 'imagecreatefromjpeg',
+            IMAGETYPE_PNG => 'imagecreatefrompng',
+            default => null,
         };
+        if (! $decoder) {
+            return null;
+        }
+        if (! function_exists($decoder) || ! function_exists('imagejpeg')) {
+            $bytes = file_get_contents($path);
+
+            return $bytes === false ? null : 'data:'.$info['mime'].';base64,'.base64_encode($bytes);
+        }
+
+        $src = @$decoder($path);
         if (! $src) {
             return null;
         }

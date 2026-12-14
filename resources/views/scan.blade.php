@@ -17,7 +17,7 @@
             </h1>
 
             <p class="mt-2 max-w-2xl text-sm text-green-50 sm:text-base">
-                Arahkan kamera ke sampah untuk mengetahui kategorinya secara otomatis.
+                Masukkan satu benda ke tengah kotak hijau untuk memindai otomatis.
             </p>
         </div>
     </div>
@@ -57,14 +57,14 @@
             </h2>
 
             <p class="mt-1 text-sm text-gray-500">
-                Kamera memindai otomatis. Letakkan sampah di area kamera dan tunggu sampai diam sekitar 4 detik.
+                Pastikan seluruh benda terlihat di dalam kotak hijau.
             </p>
         </div>
 
         <div class="relative">
             <div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-green-100 bg-green-50 p-3">
                 <p id="cameraStatus" class="text-sm font-medium text-green-800" aria-live="polite">
-                    Menyiapkan kamera otomatis...
+                    Menyiapkan pratinjau kamera...
                 </p>
                 <div class="flex shrink-0 gap-2">
                     <button type="button" id="btnRetryCamera" class="hidden rounded-lg bg-green-700 px-3 py-2 text-xs font-semibold text-white">Coba lagi</button>
@@ -72,7 +72,7 @@
                 </div>
             </div>
 
-            <div class="overflow-hidden rounded-2xl bg-black shadow-lg">
+            <div class="relative overflow-hidden rounded-2xl bg-black shadow-lg">
                 <video
                     id="video"
                     autoplay
@@ -80,6 +80,8 @@
                     muted
                     class="mx-auto max-h-[60vh] w-full object-contain"
                 ></video>
+                <div id="scanTarget" aria-hidden="true" hidden
+                    style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;border:3px solid #4ade80;box-shadow:0 0 0 100vmax rgba(0,0,0,.42)"></div>
             </div>
 
         </div>
@@ -87,7 +89,7 @@
         <canvas id="canvas" class="hidden"></canvas>
 
         <p class="relative mt-3 text-center text-xs text-gray-400">
-            AI akan menganalisis gambar secara otomatis sebelum hasil disimpan.
+            Kosongkan kotak saat kamera mulai, lalu tunjukkan sampah di tengah.
         </p>
     </section>
 
@@ -184,7 +186,7 @@
                         1
                     </span>
 
-                    <span>Kamera memantau area pemindaian</span>
+                    <span>Posisikan benda di tengah kotak hijau</span>
                 </div>
 
                 <div class="flex items-center gap-3">
@@ -192,7 +194,7 @@
                         2
                     </span>
 
-                    <span>Setelah objek diam 4 detik, satu foto dikirim ke YOLO</span>
+                    <span>AI memeriksa objek di tengah secara otomatis</span>
                 </div>
 
                 <div class="flex items-center gap-3">
@@ -200,7 +202,7 @@
                         3
                     </span>
 
-                    <span>Kamera mati otomatis saat hasil scan ditampilkan</span>
+                    <span>Hasil disimpan hanya jika ada deteksi</span>
                 </div>
 
             </div>
@@ -215,7 +217,7 @@
     class="m-auto max-h-[90vh] w-11/12 max-w-3xl overflow-y-auto rounded-3xl border border-green-100 bg-white p-0 shadow-2xl backdrop:bg-black/60"
 >
     <header class="flex items-center gap-4 bg-gradient-to-r from-green-800 to-emerald-600 px-5 py-5 text-white sm:px-7">
-        <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20 text-xl">✓</span>
+        <span id="resultIcon" aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20 text-xl">✓</span>
         <div>
             <h2 id="scanResultTitle" class="text-2xl font-bold">Hasil Scan</h2>
             <p id="scanResultDescription" class="mt-1 text-sm text-green-50">Hasil pemindaian berhasil disimpan.</p>
@@ -277,11 +279,34 @@ document.addEventListener('DOMContentLoaded', function () {
     const cameraStatus = document.getElementById('cameraStatus');
 
     let stream = null;
-    let motionInterval = null;
-    let motionBaseline = null;
-    let motionDetected = false;
-    let lastMotionAt = 0;
-    let isAutoProcessing = false;
+    let monitor;
+    const scanTarget = document.getElementById('scanTarget');
+    const centerRatio = 0.84;
+
+    function updateTarget() {
+        if (!video.videoWidth || !video.videoHeight || !stream) return;
+        // object-contain can leave bars on either side of the preview.
+        const scale = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+        const size = Math.min(video.videoWidth, video.videoHeight) * centerRatio * scale;
+        scanTarget.style.width = scanTarget.style.height = size + 'px';
+        scanTarget.hidden = false;
+    }
+
+    new ResizeObserver(updateTarget).observe(video);
+    video.addEventListener('resize', updateTarget);
+
+    function drawCenter(limit) {
+        const side = Math.min(video.videoWidth, video.videoHeight) * centerRatio;
+        const size = Math.min(limit, Math.round(side));
+        if (canvas.width !== size || canvas.height !== size) {
+            canvas.width = canvas.height = size;
+        }
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2,
+            side, side, 0, 0, size, size);
+        return context;
+    }
+    let isScanning = false;
     let isCameraPaused = false;
 
     function setCameraStatus(message, isError = false) {
@@ -290,18 +315,9 @@ document.addEventListener('DOMContentLoaded', function () {
         cameraStatus.classList.toggle('text-green-800', !isError);
     }
 
-    function stopMotionMonitoring() {
-        if (motionInterval) {
-            window.clearInterval(motionInterval);
-            motionInterval = null;
-        }
-
-        motionBaseline = null;
-        motionDetected = false;
-    }
-
     function stopCamera(message = 'Kamera mati. Tekan “Nyalakan kamera” untuk melanjutkan.') {
-        stopMotionMonitoring();
+        scanTarget.hidden = true;
+        clearInterval(monitor);
 
         if (stream) {
             stream.getTracks().forEach(function (track) {
@@ -413,13 +429,8 @@ async function startCamera() {
         console.log('Resolusi kamera:', video.videoWidth, video.videoHeight);
 
         isCameraPaused = false;
-
-        setCameraStatus(
-            'Kamera aktif. Menunggu sampah masuk ke area pemindaian...'
-        );
-
-        // 6. Aktifkan deteksi gerakan
-        startMotionMonitoring();
+        updateTarget();
+        startMonitoring();
 
     } catch (error) {
         console.error('Camera Error:', error);
@@ -443,130 +454,108 @@ async function startCamera() {
 }
 
 
-    function readMotionSample() {
-        if (!video.videoWidth || !video.videoHeight) {
-            return null;
-        }
-
-        const width = 96;
-        const height = 72;
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        context.drawImage(video, 0, 0, width, height);
-        const pixels = context.getImageData(0, 0, width, height).data;
-        const sample = new Uint8Array(width * height);
-
-        for (let index = 0, pixel = 0; index < pixels.length; index += 4, pixel += 1) {
-            sample[pixel] = Math.round(
-                pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114
-            );
-        }
-
-        return sample;
+    function startMonitoring() {
+        clearInterval(monitor);
+        let background, previous, attempts = 0, next = 0;
+        setCameraStatus('Kosongkan kotak sebentar…');
+        monitor = setInterval(() => {
+            if (!stream || isCameraPaused || isScanning || scanResult.open || video.readyState < 2) return;
+            const pixels = drawCenter(48).getImageData(0, 0, 48, 48).data;
+            if (!background) {
+                background = previous = pixels;
+                setCameraStatus('Siap. Masukkan sampah ke tengah kotak hijau.');
+                return;
+            }
+            let center = 0, border = 0, changed = 0;
+            for (let i = 0; i < 2304; i++) {
+                const x = i % 48, y = Math.floor(i / 48), j = i * 4;
+                const diff = ref => Math.abs(pixels[j] - ref[j]) +
+                    Math.abs(pixels[j+1] - ref[j+1]) + Math.abs(pixels[j+2] - ref[j+2]);
+                const middle = x >= 12 && x < 36 && y >= 12 && y < 36;
+                if (middle && diff(previous) > 90) changed++;
+                if (diff(background) <= 90) continue;
+                if (middle) center++;
+                else if (x < 4 || x >= 44 || y < 4 || y >= 44) border++;
+            }
+            previous = pixels;
+            if (center < 58) {
+                if (attempts) setCameraStatus('Siap. Masukkan sampah ke tengah kotak hijau.');
+                attempts = next = 0;
+                return;
+            }
+            // Ignore changes across the whole scene, including exposure shifts.
+            if (center < 145 || center / 576 < border / 704 + 0.14) return;
+            if (attempts >= 3 && changed > 115) attempts = 0;
+            if (attempts >= 3 || Date.now() < next) return;
+            attempts++;
+            next = Date.now() + 550;
+            scanObject();
+        }, 120);
     }
 
-    function startMotionMonitoring() {
-        stopMotionMonitoring();
-        setCameraStatus('Kamera aktif. Menunggu sampah masuk ke area pemindaian...');
+    async function scanObject() {
+        const activeStream = stream;
+        if (!activeStream || isCameraPaused || isScanning || scanResult.open || !video.videoWidth) return;
 
-        motionInterval = window.setInterval(function () {
-            if (!stream || isAutoProcessing || isCameraPaused || scanResult.open) {
-                return;
-            }
+        isScanning = true;
 
-            const sample = readMotionSample();
-            if (!sample) {
-                return;
-            }
-
-            if (!motionBaseline) {
-                motionBaseline = sample;
-                return;
-            }
-
-            let totalDifference = 0;
-            for (let index = 0; index < sample.length; index += 1) {
-                totalDifference += Math.abs(sample[index] - motionBaseline[index]);
-            }
-
-            const motionScore = totalDifference / sample.length;
-            motionBaseline = sample;
-
-            if (motionScore >= 6) {
-                motionDetected = true;
-                lastMotionAt = Date.now();
-                setCameraStatus('Sampah terdeteksi bergerak. Menunggu sampai posisinya stabil...');
-                return;
-            }
-
-            if (motionDetected && Date.now() - lastMotionAt >= 4000) {
-                motionDetected = false;
-                captureAndSave();
-            }
-        }, 300);
-    }
-
-    async function captureAndSave() {
-        if (isAutoProcessing || !video.videoWidth || !video.videoHeight) {
-            return;
-        }
-
-        isAutoProcessing = true;
-        setCameraStatus('Objek stabil 4 detik. Mengambil dan menganalisis foto...');
-        const captureScale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * captureScale);
-        canvas.height = Math.round(video.videoHeight * captureScale);
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-
+        setCameraStatus('Menganalisis foto di dalam kotak hijau…');
         try {
-            const blob = await new Promise(function (resolve) {
-                canvas.toBlob(resolve, 'image/jpeg', 0.82);
-            });
-
-            if (!blob) {
-                throw new Error('Foto otomatis gagal diambil.');
+            const result = await scanFrame(activeStream);
+            if (!result || stream !== activeStream) return;
+            const { data, file } = result;
+            if (data.code === 'no_detection') {
+                setCameraStatus(data.message || 'Coba ubah sudut benda.');
+                return;
             }
 
-            const file = new File([blob], 'kamera-otomatis.jpg', { type: 'image/jpeg' });
-            const formData = new FormData();
-            formData.append('image', file);
-
-            const response = await fetch(scanPanel.dataset.storeUrl, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': scanPanel.querySelector('input[name="_token"]').value,
-                    'Accept': 'application/json'
-                },
-                body: formData
-            });
-
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.message || 'Foto gagal dianalisis atau disimpan.');
-            }
-
-            for (const result of categoryResults) {
-                const category = data.categories.find(item => item.name === result.dataset.category);
+            for (const row of categoryResults) {
+                const category = data.categories?.find(item => item.name === row.dataset.category);
                 const confidence = category?.confidence ?? 0;
-                result.querySelector('[data-score]').textContent = confidence > 0
-                    ? `${formatPercentage.format(confidence)}%`
-                    : 'Tidak terdeteksi';
-                result.querySelector('[data-score-bar]').style.width = `${confidence}%`;
+                row.querySelector('[data-score]').textContent = confidence > 0
+                    ? `${formatPercentage.format(confidence)}%` : 'Tidak terdeteksi';
+                row.querySelector('[data-score-bar]').style.width = `${confidence}%`;
             }
-
             scanResultPhoto.src = data.annotated_image || URL.createObjectURL(file);
-            stopCamera('Scan selesai. Tekan “Nyalakan kamera” untuk scan berikutnya.');
+            stopCamera('Scan berhasil disimpan. Tekan “Nyalakan kamera” untuk scan berikutnya.');
             scanResult.showModal();
         } catch (error) {
-            console.error('Automatic scan error:', error);
-            const errorMessage = error.message || 'Penyebab tidak diketahui';
-            setCameraStatus(`Scan gagal: ${errorMessage}. Kamera tetap aktif menunggu gerakan berikutnya.`, true);
+            if (stream === activeStream) setCameraStatus(`Scan gagal: ${error.message}`, true);
         } finally {
-            isAutoProcessing = false;
-            motionBaseline = stream ? readMotionSample() : null;
-            motionDetected = false;
+            isScanning = false;
         }
+    }
+
+    async function scanFrame(activeStream) {
+        drawCenter(768);
+        const blob = await new Promise(function (resolve) {
+            canvas.toBlob(resolve, 'image/jpeg', 0.92);
+        });
+
+        if (stream !== activeStream) return null;
+        if (!blob) {
+            throw new Error('Foto gagal diambil.');
+        }
+
+        const file = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+        const formData = new FormData();
+        formData.append('image', file);
+        formData.append('center_only', '1');
+
+        const response = await fetch(scanPanel.dataset.storeUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': scanPanel.querySelector('input[name="_token"]').value,
+                'Accept': 'application/json'
+            },
+            body: formData
+        });
+
+        const data = await response.json();
+        if (!response.ok && !(response.status === 422 && data.code === 'no_detection')) {
+            throw new Error(data.message || 'Foto gagal dianalisis atau disimpan.');
+        }
+        return { data, file };
     }
 
     btnStopCamera.addEventListener('click', function () {

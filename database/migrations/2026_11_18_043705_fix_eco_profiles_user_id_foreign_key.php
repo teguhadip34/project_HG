@@ -3,7 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
+
 
 return new class extends Migration
 {
@@ -18,12 +18,9 @@ return new class extends Migration
             });
         }
 
-        $foreignKeyExists = DB::table('information_schema.KEY_COLUMN_USAGE')
-            ->where('TABLE_SCHEMA', DB::getDatabaseName())
-            ->where('TABLE_NAME', 'eco_profiles')
-            ->where('COLUMN_NAME', 'user_id')
-            ->where('REFERENCED_TABLE_NAME', 'users')
-            ->exists();
+        $foreignKeyExists = collect(Schema::getForeignKeys('eco_profiles'))
+            ->contains(fn (array $key) => $key['columns'] === ['user_id']
+                && $key['foreign_table'] === 'users');
 
         if (!$foreignKeyExists) {
             Schema::table('eco_profiles', function (Blueprint $table) {

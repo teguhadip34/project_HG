@@ -12,6 +12,8 @@ from ultralytics import YOLO
 ROOT = Path(__file__).resolve().parent
 WEIGHTS = ROOT / "models" / "best.pt"
 MIN_CONFIDENCE = 0.50
+IMAGE_SIZE = 384  # best.pt training resolution
+HINT_THRESHOLD = 0.35
 
 app = FastAPI(title="Waste YOLO Detection API")
 model = None
@@ -26,6 +28,8 @@ def load_yolo():
 @app.get("/api/health")
 def health():
     return {
+        'image_size': IMAGE_SIZE,
+        'min_confidence': MIN_CONFIDENCE,
         "model_loaded": model is not None,
         "model_file": WEIGHTS.name,
         "class_names": model.names if model is not None else {}
@@ -43,11 +47,12 @@ async def detect(file: UploadFile = File(...)):
         width, height = image.size
         results = model.predict(
             source=image,
-            conf=MIN_CONFIDENCE,
-            imgsz=640,
+            conf=HINT_THRESHOLD,
+            imgsz=IMAGE_SIZE,
             verbose=False
         )
         detections = []
+        weak_candidate = False
         for result in results:
             if result.boxes is None:
                 continue
@@ -55,6 +60,9 @@ async def detect(file: UploadFile = File(...)):
                 coords = box.xyxy[0].cpu().tolist()
                 class_id = int(box.cls[0].cpu().item())
                 confidence = float(box.conf[0].cpu().item())
+                if confidence < MIN_CONFIDENCE:
+                    weak_candidate = True
+                    continue
                 names = model.names
                 class_name = names.get(class_id, str(class_id)) if isinstance(names, dict) else names[class_id]
                 x1, y1, x2, y2 = coords
@@ -87,6 +95,7 @@ async def detect(file: UploadFile = File(...)):
         return {
             "image_width": width,
             "image_height": height,
+            'weak_candidate': weak_candidate and not detections,
             "detections": detections,
             "annotated_image": annotated_image,
         }
