@@ -456,12 +456,23 @@ async function startCamera() {
 
     function startMonitoring() {
         clearInterval(monitor);
-        let background, lastAttempt, attempts = 0, next = 0;
+        let background, attempts = 0, next = 0;
         const ready = 'Siap. Masukkan sampah ke tengah kotak hijau.';
         setCameraStatus('Kosongkan kotak sebentar…');
-        monitor = setInterval(() => {
+        monitor = setInterval(async () => {
             if (!stream || isCameraPaused || isScanning || scanResult.open || video.readyState < 2) return;
             const pixels = drawCenter(48).getImageData(0, 0, 48, 48).data;
+            // Some webcams return black frames while auto-exposure starts.
+            let brightest = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                brightest = Math.max(brightest, pixels[i], pixels[i+1], pixels[i+2]);
+            }
+            if (brightest < 24) {
+                background = null;
+                attempts = next = 0;
+                setCameraStatus('Kamera terlalu gelap. Periksa lensa dan pencahayaan.');
+                return;
+            }
             if (!background) {
                 background = pixels;
                 setCameraStatus(ready);
@@ -472,19 +483,17 @@ async function startCamera() {
             if (scene.center < 0.05) {
                 if (attempts) setCameraStatus(ready);
                 attempts = next = 0;
-                lastAttempt = null;
                 return;
             }
             // A global camera adjustment or camera shake should not trigger a scan.
             if (scene.center < 0.12 || scene.center < scene.border + 0.08) return;
             const now = performance.now();
             if (now < next) return;
-            // After the initial burst, retry only for a new view of the object.
-            if (attempts >= 3 && measureScene(pixels, lastAttempt).center < 0.08) return;
-            lastAttempt = pixels;
-            attempts++;
-            next = now + (attempts === 1 ? 320 : attempts === 2 ? 550 : 900);
-            scanObject();
+            if (attempts >= 3) return;
+            const outcome = await scanObject(++attempts);
+            if (outcome === 'failed') attempts = 3;
+            // Leave the response visible even on slow devices.
+            next = performance.now() + 1200;
         }, 80);
     }
 
@@ -518,19 +527,23 @@ async function startCamera() {
     }
 
 
-    async function scanObject() {
+    async function scanObject(attempt) {
         const activeStream = stream;
         if (!activeStream || isCameraPaused || isScanning || scanResult.open || !video.videoWidth) return;
 
         isScanning = true;
 
-        setCameraStatus('Menganalisis foto di dalam kotak hijau…');
+        setCameraStatus(`Menganalisis foto (${attempt}/3)…`);
+        const waiting = setTimeout(() => {
+            if (stream === activeStream) setCameraStatus('Menunggu respons server. Periksa terminal Laravel dan YOLO jika ini berulang.');
+        }, 3500);
         try {
             const result = await scanFrame(activeStream);
             if (!result || stream !== activeStream) return;
             const { data, file } = result;
             if (data.code === 'no_detection') {
-                setCameraStatus(data.message || 'Coba ubah sudut benda.');
+                const hint = data.message || 'Coba ubah sudut benda.';
+                setCameraStatus(attempt === 3 ? hint + ' Keluarkan benda lalu masukkan lagi.' : hint);
                 return;
             }
 
@@ -545,8 +558,13 @@ async function startCamera() {
             stopCamera('Scan berhasil disimpan. Tekan “Nyalakan kamera” untuk scan berikutnya.');
             scanResult.showModal();
         } catch (error) {
-            if (stream === activeStream) setCameraStatus(`Scan gagal: ${error.message}`, true);
+            if (stream === activeStream) {
+                const message = error.name === 'TimeoutError' ? 'Server belum merespons dalam 20 detik. Periksa riwayat sebelum mencoba lagi.' : error.message;
+                setCameraStatus(`Scan gagal: ${message} Keluarkan benda untuk memulai lagi.`, true);
+            }
+            return 'failed';
         } finally {
+            clearTimeout(waiting);
             isScanning = false;
         }
     }
@@ -573,10 +591,16 @@ async function startCamera() {
                 'X-CSRF-TOKEN': scanPanel.querySelector('input[name="_token"]').value,
                 'Accept': 'application/json'
             },
+            signal: AbortSignal.timeout(20000),
             body: formData
         });
 
-        const data = await response.json();
+        if (response.redirected || response.status === 401 || response.status === 419) {
+            throw new Error('Sesi habis. Muat ulang halaman dan masuk kembali.');
+        }
+        const data = await response.json().catch(() => {
+            throw new Error(`Respons Laravel tidak valid (HTTP ${response.status}).`);
+        });
         if (!response.ok && !(response.status === 422 && data.code === 'no_detection')) {
             throw new Error(data.message || 'Foto gagal dianalisis atau disimpan.');
         }

@@ -48,13 +48,13 @@ class ScanController extends Controller
 
     // Kirim foto ke API YOLO
     try {
-        $response = Http::timeout(60)
+        $response = Http::connectTimeout(3)->timeout(15)
             ->attach(
                 'file',
                 file_get_contents($file->getRealPath()),
                 $file->getClientOriginalName()
             )
-            ->post(rtrim(env('YOLO_API_URL', 'http://192.168.1.7:8001'), '/') . '/api/detect');
+            ->post(rtrim(config('services.yolo.url'), '/') . '/api/detect');
 
         if (! $response->successful()) {
             if ($request->expectsJson()) {
@@ -72,7 +72,9 @@ class ScanController extends Controller
     } catch (\Throwable $e) {
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Tidak dapat terhubung ke server YOLO. Pastikan FastAPI sedang berjalan.',
+                'message' => str_contains($e->getMessage(), 'cURL error 28')
+                    ? 'Waktu tunggu YOLO habis. Periksa terminal Uvicorn.'
+                    : 'Server YOLO tidak dapat dihubungi. Periksa YOLO_API_URL dan port Uvicorn.',
             ], 502);
         }
 
@@ -81,6 +83,7 @@ class ScanController extends Controller
         ])->withInput();
     }
 
+    $hadDetections = !empty($detections);
     if ($request->boolean('center_only')) {
         $width = (int) $response->json('image_width');
         $height = (int) $response->json('image_height');
@@ -102,9 +105,9 @@ class ScanController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'code' => 'no_detection',
-                'message' => $response->json('weak_candidate')
+                'message' => $hadDetections ? 'Objek terdeteksi di tepi atau terlalu kecil. Dekatkan ke tengah kotak.' : ($response->json('weak_candidate')
                     ? 'AI belum yakin. Putar benda sedikit agar sisi lain terlihat.'
-                    : 'Belum terdeteksi. Posisikan benda di tengah kotak dengan cahaya yang cukup.',
+                    : 'Belum terdeteksi. Posisikan benda di tengah kotak dengan cahaya yang cukup.'),
             ], 422);
         }
 
@@ -387,14 +390,14 @@ return view('hasil', compact('scan', 'topCategories', 'metrik'));
     try {
         $file = $request->file('image');
 
-        $response = Http::timeout(60)
+        $response = Http::connectTimeout(3)->timeout(15)
             ->attach(
                 'file',
                 file_get_contents($file->getRealPath()),
                 $file->getClientOriginalName()
             )
             ->post(
-                rtrim(env('YOLO_API_URL', 'http://192.168.1.7:8001'), '/')
+                rtrim(config('services.yolo.url'), '/')
                 . '/api/detect'
             );
 
