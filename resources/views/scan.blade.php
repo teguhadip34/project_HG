@@ -351,7 +351,7 @@ async function startCamera() {
     try {
         // 1. Minta izin kamera terlebih dahulu
         const initialStream = await navigator.mediaDevices.getUserMedia({
-            video: true,
+            video: { width: { ideal: 640 }, height: { ideal: 480 } },
             audio: false
         });
 
@@ -456,42 +456,67 @@ async function startCamera() {
 
     function startMonitoring() {
         clearInterval(monitor);
-        let background, previous, attempts = 0, next = 0;
+        let background, lastAttempt, attempts = 0, next = 0;
+        const ready = 'Siap. Masukkan sampah ke tengah kotak hijau.';
         setCameraStatus('Kosongkan kotak sebentar…');
         monitor = setInterval(() => {
             if (!stream || isCameraPaused || isScanning || scanResult.open || video.readyState < 2) return;
             const pixels = drawCenter(48).getImageData(0, 0, 48, 48).data;
             if (!background) {
-                background = previous = pixels;
-                setCameraStatus('Siap. Masukkan sampah ke tengah kotak hijau.');
+                background = pixels;
+                setCameraStatus(ready);
                 return;
             }
-            let center = 0, border = 0, changed = 0;
-            for (let i = 0; i < 2304; i++) {
-                const x = i % 48, y = Math.floor(i / 48), j = i * 4;
-                const diff = ref => Math.abs(pixels[j] - ref[j]) +
-                    Math.abs(pixels[j+1] - ref[j+1]) + Math.abs(pixels[j+2] - ref[j+2]);
-                const middle = x >= 12 && x < 36 && y >= 12 && y < 36;
-                if (middle && diff(previous) > 90) changed++;
-                if (diff(background) <= 90) continue;
-                if (middle) center++;
-                else if (x < 4 || x >= 44 || y < 4 || y >= 44) border++;
-            }
-            previous = pixels;
-            if (center < 58) {
-                if (attempts) setCameraStatus('Siap. Masukkan sampah ke tengah kotak hijau.');
+
+            const scene = measureScene(pixels, background);
+            if (scene.center < 0.05) {
+                if (attempts) setCameraStatus(ready);
                 attempts = next = 0;
+                lastAttempt = null;
                 return;
             }
-            // Ignore changes across the whole scene, including exposure shifts.
-            if (center < 145 || center / 576 < border / 704 + 0.14) return;
-            if (attempts >= 3 && changed > 115) attempts = 0;
-            if (attempts >= 3 || Date.now() < next) return;
+            // A global camera adjustment or camera shake should not trigger a scan.
+            if (scene.center < 0.12 || scene.center < scene.border + 0.08) return;
+            const now = performance.now();
+            if (now < next) return;
+            // After the initial burst, retry only for a new view of the object.
+            if (attempts >= 3 && measureScene(pixels, lastAttempt).center < 0.08) return;
+            lastAttempt = pixels;
             attempts++;
-            next = Date.now() + 550;
+            next = now + (attempts === 1 ? 320 : attempts === 2 ? 550 : 900);
             scanObject();
-        }, 120);
+        }, 80);
     }
+
+    function measureScene(pixels, reference) {
+        // Estimate white balance and exposure shifts from the outer four pixels.
+        const offsets = [[], [], []];
+        for (let y = 0; y < 48; y += 2) {
+            for (let x = 0; x < 48; x += 2) {
+                if (x >= 4 && x < 44 && y >= 4 && y < 44) continue;
+                const i = (y * 48 + x) * 4;
+                for (let c = 0; c < 3; c++) offsets[c].push(pixels[i+c] - reference[i+c]);
+            }
+        }
+        const shift = offsets.map(values => values.sort((a, b) => a - b)[values.length >> 1]);
+        let center = 0, border = 0;
+        for (let y = 0; y < 48; y++) {
+            for (let x = 0; x < 48; x++) {
+                const middle = x >= 12 && x < 36 && y >= 12 && y < 36;
+                if (!middle && x >= 4 && x < 44 && y >= 4 && y < 44) continue;
+                const i = (y * 48 + x) * 4;
+                let diff = 0;
+                for (let c = 0; c < 3; c++) {
+                    diff += Math.abs(pixels[i+c] - reference[i+c] - shift[c]);
+                }
+                if (diff <= 72) continue;
+                if (middle) center++;
+                else border++;
+            }
+        }
+        return { center: center / 576, border: border / 704 };
+    }
+
 
     async function scanObject() {
         const activeStream = stream;
